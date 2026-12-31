@@ -5,6 +5,7 @@
 <meta id="appTitle" name="application-name" content="Local Music">
 <meta id="iosTitle" name="apple-mobile-web-app-title" content="Local Music">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="mobile-web-app-capable" content="yes">
 <link id="touchIcon" rel="apple-touch-icon">
 <link id="browserIcon" rel="icon" type="image/png">
@@ -414,6 +415,30 @@ input:not([type]),input[type="text"],input[type="search"],textarea,[contentedita
 /* Full-bleed mini-player artwork: remove native button padding. */
 #nowCover{padding:0;border:0;appearance:none;-webkit-appearance:none;position:relative;overflow:hidden}
 #nowCover img{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit;opacity:1;filter:none}
+
+/* iOS edge-to-edge and mobile player alignment */
+html,body{background:#121212}
+@media(display-mode:standalone){
+ .app{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+ #stage:not([hidden]){padding-top:calc(env(safe-area-inset-top) + 12px);padding-bottom:max(20px,env(safe-area-inset-bottom))}
+}
+@media(max-width:760px){
+ :root{--player:132px}
+ .app{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+ .player{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:52px 25px 45px;align-items:stretch;gap:0;padding:4px 8px 6px;min-width:0;background:#121212}
+ .player .now,.player .transport-buttons{height:52px;min-height:0;align-self:stretch;align-items:center;background:#292929}
+ .player .now{overflow:hidden;padding:6px 4px 6px 6px;gap:7px}
+ .player .now .track-copy{overflow:hidden;flex:1;min-width:0}
+ .player .now .track-title{font-size:13px;line-height:1.35}
+ .player .now .sub{line-height:1.35}
+ .player .transport-buttons{padding:0 5px 0 0;gap:0;justify-content:center}
+ .player .transport-buttons .icon-btn,.player .transport-buttons .play-btn{width:clamp(25px,7.5vw,34px);height:38px;position:relative;padding:0;display:grid;place-items:center;flex-shrink:0}
+ .player .transport-buttons .icon-btn svg{width:18px;height:18px}
+ .player .transport-buttons .icon-btn.active:after{margin:0;bottom:2px;left:calc(50% - 2px)}
+ .player .timeline{align-self:center;min-width:0;gap:6px;margin:0}
+ .player .mobile-nav{align-self:stretch;min-width:0}
+ .player .mobile-nav button{flex:1;min-width:0;padding:0 2px;font-size:10px}
+}
 </style></head><body>
 <div class="app">
 <header class="top"><button class="brand" id="brandButton" aria-label="Customize app"><img id="brandLogo" class="logo" alt=""><span id="brandName">Local Music</span></button><div class="top-center"><button class="home" id="home" title="Home" aria-label="Home" data-icon="home"></button><div class="search"><span data-icon="search"></span><input id="search" type="search" placeholder="What do you want to play?" aria-label="Search music"><button id="clearSearch" data-icon="x" aria-label="Clear search"></button></div></div><div class="top-actions"><label class="pill dark folder-top picker-button" id="folderTop" for="folderInput"><span data-icon="folder"></span> Folder<input class="native-picker" id="folderInput" type="file" webkitdirectory directory multiple aria-label="Choose a music folder"></label><label class="pill picker-button" id="addTop" for="fileInput"><span data-icon="plus"></span> Add music<input class="native-picker" id="fileInput" type="file" multiple aria-label="Choose audio files"></label><details id="accountMenu"><summary class="avatar" id="account" aria-label="Open profile" title="Profile">M</summary><div id="profileShade"><section id="profile" role="region" aria-labelledby="listener">
