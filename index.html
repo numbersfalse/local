@@ -439,6 +439,79 @@ html,body{background:#121212}
  .player .mobile-nav{align-self:stretch;min-width:0}
  .player .mobile-nav button{flex:1;min-width:0;padding:0 2px;font-size:10px}
 }
+
+/* Mobile safe-area and full-height player shell. */
+:root{
+ --safe-top:env(safe-area-inset-top,0px);
+ --safe-bottom:env(safe-area-inset-bottom,0px);
+ --stage-floor:hsl(var(--tone,220),28%,14%);
+}
+html,body{min-height:100%;overscroll-behavior:none}
+.app{
+ height:100vh;height:100dvh;
+ padding-top:var(--safe-top);padding-bottom:var(--safe-bottom);
+}
+html.stage-open,html.stage-open body{background:var(--stage-floor)}
+#stage:not([hidden]){
+ background:linear-gradient(155deg,hsl(var(--tone,220),38%,34%),var(--stage-floor) 85%);
+ padding-top:calc(var(--safe-top) + 12px);
+ padding-bottom:calc(var(--safe-bottom) + 12px);
+}
+#stage:after{background:linear-gradient(160deg,#10152222,#0d142344 60%,var(--stage-floor) 100%)}
+@media(orientation:portrait){
+ /* Older installed WebKit apps can report zero insets in overlay mode. */
+ html.ios-tall-home{
+  --safe-top:max(env(safe-area-inset-top,0px),60px);
+  --safe-bottom:max(env(safe-area-inset-bottom,0px),34px);
+ }
+}
+@media(max-width:760px) and (orientation:portrait){
+ .app{grid-template-rows:56px minmax(0,1fr) var(--player);padding-top:var(--safe-top);padding-bottom:var(--safe-bottom)}
+ .top{min-width:0}
+ #stage:not([hidden]){
+  inset:0;min-height:100%;overscroll-behavior:contain;
+  padding-top:calc(var(--safe-top) + 8px);
+  padding-right:max(22px,env(safe-area-inset-right,0px));
+  padding-left:max(22px,env(safe-area-inset-left,0px));
+  padding-bottom:calc(var(--safe-bottom) + 14px);
+ }
+ #stage header{min-height:44px;gap:8px}
+ #stage header .meta{display:flex;flex-direction:column;align-items:flex-start;gap:2px;flex:1;overflow:hidden}
+ #stageAlbum{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;border:0;padding:0;margin:0;font-size:14px}
+ #stage header .icon-btn,#timerStage{width:42px;height:42px;flex-shrink:0}
+ #stage .scene{
+  --art-size:min(100%, max(180px, calc(100dvh - var(--safe-top) - var(--safe-bottom) - 325px)));
+  flex:1 0 auto;width:100%;max-width:520px;
+  display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;
+  gap:0;margin:0 auto;padding:clamp(20px,5dvh,48px) 0 0;
+ }
+ #stageArt{
+  width:var(--art-size);max-width:100%;height:auto;flex:none;
+  border-radius:12px;align-self:center;
+ }
+ #stage .deck{max-width:none;margin-top:clamp(22px,4.2dvh,38px)}
+ #stage .deck>.pair{min-height:54px;gap:12px}
+ #stage .titleWindow{font-size:clamp(22px,6vw,30px);line-height:1.22}
+ #stageArtist{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px;margin-top:5px}
+ #stageLike{width:44px;height:44px;flex-shrink:0}
+ #stage .timeline{margin:12px 0 14px;gap:0;font-size:12px}
+ #stage .timeline .range{height:26px;padding:11px 0}
+ #stage .transport-buttons{width:100%;max-width:none;gap:0;margin:0}
+ #stage .transport-buttons .icon-btn{width:44px;height:48px}
+ #stage .transport-buttons svg{width:23px;height:23px}
+ #stage .skip svg{width:28px;height:28px}
+ #stage .play-btn{width:64px;height:64px}
+ #stage .play-btn svg{width:29px;height:29px}
+ #stage #upNext{margin:22px 0 0;padding:10px;min-height:56px}
+ #stage .sound{display:none}
+}
+@media(max-width:760px) and (orientation:portrait) and (max-height:740px){
+ #stage .scene{padding-top:16px;--art-size:min(100%,max(156px,calc(100dvh - var(--safe-top) - var(--safe-bottom) - 285px)))}
+ #stage .deck{margin-top:18px}
+ #stage .play-btn{width:56px;height:56px}
+ #stage .timeline{margin:8px 0 8px}
+ #stage #upNext{margin-top:14px}
+}
 </style></head><body>
 <div class="app">
 <header class="top"><button class="brand" id="brandButton" aria-label="Customize app"><img id="brandLogo" class="logo" alt=""><span id="brandName">Local Music</span></button><div class="top-center"><button class="home" id="home" title="Home" aria-label="Home" data-icon="home"></button><div class="search"><span data-icon="search"></span><input id="search" type="search" placeholder="What do you want to play?" aria-label="Search music"><button id="clearSearch" data-icon="x" aria-label="Clear search"></button></div></div><div class="top-actions"><label class="pill dark folder-top picker-button" id="folderTop" for="folderInput"><span data-icon="folder"></span> Folder<input class="native-picker" id="folderInput" type="file" webkitdirectory directory multiple aria-label="Choose a music folder"></label><label class="pill picker-button" id="addTop" for="fileInput"><span data-icon="plus"></span> Add music<input class="native-picker" id="fileInput" type="file" multiple aria-label="Choose audio files"></label><details id="accountMenu"><summary class="avatar" id="account" aria-label="Open profile" title="Profile">M</summary><div id="profileShade"><section id="profile" role="region" aria-labelledby="listener">
@@ -520,6 +593,11 @@ html,body{background:#121212}
 <button id="upNext" hidden><span class="cover" id="nextCover"></span><span class="meta"><span class="nextLabel">Next up</span><span id="nextName"></span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button></div></div></section>
 <script>
 'use strict';
+function installedWebApp(){return navigator.standalone===true||matchMedia('(display-mode: standalone)').matches}
+if(installedWebApp() && /iPhone|iPod/.test(navigator.userAgent) && Math.max(screen.width,screen.height)>=780 && Math.max(screen.width,screen.height)/Math.min(screen.width,screen.height)>1.8){
+ document.documentElement.classList.add('ios-tall-home');
+}
+
 document.addEventListener('selectstart', event => {
  const target=event.target.nodeType===3 ? event.target.parentElement : event.target;
  if(!target?.closest?.('input,textarea,[contenteditable="true"]') && event.cancelable)event.preventDefault();
@@ -1030,7 +1108,7 @@ function activeScreen(){
  return document.fullscreenElement||document.webkitFullscreenElement
 }
 async function requestPlayerScreen(){
- if(stage.hidden||activeScreen())return;
+ if(stage.hidden||activeScreen()||installedWebApp()||(compact.matches&&matchMedia('(pointer:coarse)').matches))return;
  const target=(stage.requestFullscreen||stage.webkitRequestFullscreen)?stage:document.documentElement;
  const retry=$('retryScreen');
  retry.hidden=true;
@@ -1051,7 +1129,7 @@ async function requestPlayerScreen(){
 $('retryScreen').onclick=requestPlayerScreen;
 function openStage(){
  if(!current)return;
- returnFocus=document.activeElement;stage.hidden=false;app.inert=true;
+ returnFocus=document.activeElement;stage.hidden=false;app.inert=true;document.documentElement.classList.add('stage-open');
  requestPlayerScreen();
  syncDetails();updatePlayer();$('closeNow').focus()
 }
@@ -1063,7 +1141,7 @@ function closeStage(){
   const exit=document.exitFullscreen||document.webkitExitFullscreen;
   try{exit.call(document)?.catch(()=>{})}catch{}
  }
- stage.hidden=true;scheduleTitles();app.inert=false;
+ stage.hidden=true;document.documentElement.classList.remove('stage-open');scheduleTitles();app.inert=false;
  glide(app,[{opacity:.5},{opacity:1}],220);returnFocus?.focus({preventScroll:true})
 }
 for(const name of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(name,()=>{
