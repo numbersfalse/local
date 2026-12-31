@@ -562,6 +562,31 @@ html.stage-open,html.stage-open body{background:var(--stage-floor)}
 #stage.sheet-mode.sheet-moving{will-change:transform}
 #stage.sheet-mode.sheet-dragging{border-radius:18px 18px 0 0;overflow:hidden}
 #stage.sheet-mode.sheet-moving{overscroll-behavior:none}
+
+/* Bottom alignment: use a single explicit shell height and one bottom inset. */
+@media(max-width:760px) and (orientation:portrait){
+ html.ios-tall-home{
+  --safe-bottom:min(34px,env(safe-area-inset-bottom,0px));
+  --shell-bottom:max(12px,var(--safe-bottom));
+ }
+ html.ios-tall-home .app{
+  top:0;bottom:auto;height:var(--installed-shell-height,100dvh);
+  padding-bottom:0;
+  grid-template-rows:56px minmax(0,1fr) auto;
+ }
+ html.ios-tall-home .app .player{
+  grid-template-rows:52px 25px 45px;
+  padding:4px 8px var(--shell-bottom);
+  align-self:end;
+ }
+ html.ios-tall-home #stage:not([hidden]){
+  top:0;bottom:auto;height:var(--installed-shell-height,100dvh);
+  padding-bottom:calc(var(--shell-bottom) + 6px);
+ }
+ html.ios-tall-home #stage .scene{
+  --art-size:min(100%,max(156px,calc(var(--installed-shell-height,100dvh) - var(--safe-top) - var(--shell-bottom) - 325px)));
+ }
+}
 </style></head><body>
 <div class="app">
 <header class="top"><button class="brand" id="brandButton" aria-label="Customize app"><img id="brandLogo" class="logo" alt=""><span id="brandName">Local Music</span></button><div class="top-center"><button class="home" id="home" title="Home" aria-label="Home" data-icon="home"></button><div class="search"><span data-icon="search"></span><input id="search" type="search" placeholder="What do you want to play?" aria-label="Search music"><button id="clearSearch" data-icon="x" aria-label="Clear search"></button></div></div><div class="top-actions"><label class="pill dark folder-top picker-button" id="folderTop" for="folderInput"><span data-icon="folder"></span> Folder<input class="native-picker" id="folderInput" type="file" webkitdirectory directory multiple aria-label="Choose a music folder"></label><label class="pill picker-button" id="addTop" for="fileInput"><span data-icon="plus"></span> Add music<input class="native-picker" id="fileInput" type="file" multiple aria-label="Choose audio files"></label><details id="accountMenu"><summary class="avatar" id="account" aria-label="Open profile" title="Profile">M</summary><div id="profileShade"><section id="profile" role="region" aria-labelledby="listener">
@@ -647,6 +672,34 @@ function installedWebApp(){return navigator.standalone===true||matchMedia('(disp
 if(installedWebApp() && /iPhone|iPod/.test(navigator.userAgent) && Math.max(screen.width,screen.height)>=780 && Math.max(screen.width,screen.height)/Math.min(screen.width,screen.height)>1.8){
  document.documentElement.classList.add('ios-tall-home');
 }
+
+// iOS standalone can report a viewport shorter than the actual full-screen surface.
+// Only compensate on installed portrait iPhones; never use screen height in Safari tabs.
+(() => {
+ const root=document.documentElement;
+ if(!root.classList.contains('ios-tall-home'))return;
+ let pending=0;
+ function update(){
+  pending=0;
+  if(!matchMedia('(orientation:portrait)').matches){root.style.removeProperty('--installed-shell-height');return;}
+  const layout=Math.max(window.innerHeight,root.clientHeight);
+  const physical=Math.max(screen.height,screen.width);
+  const width=Math.min(screen.height,screen.width);
+  const vv=window.visualViewport;
+  const editing=document.activeElement?.matches('input:not([type=range]):not([type=file]),textarea,[contenteditable=true]');
+  const keyboard=editing && vv && vv.height < physical-150;
+  const delta=physical-layout;
+  const sameWidth=Math.abs(width-window.innerWidth)<8;
+  const height=keyboard?Math.min(layout,vv.height):sameWidth && delta>=0 && delta<=160?physical:layout;
+  root.style.setProperty('--installed-shell-height',Math.round(height)+'px');
+ }
+ function schedule(){if(!pending)pending=requestAnimationFrame(update);}
+ update();
+ for(const name of ['resize','orientationchange','pageshow','focusin','focusout'])window.addEventListener(name,schedule);
+ window.visualViewport?.addEventListener('resize',schedule);
+ document.addEventListener('visibilitychange',schedule);
+})();
+
 
 document.addEventListener('selectstart', event => {
  const target=event.target.nodeType===3 ? event.target.parentElement : event.target;
