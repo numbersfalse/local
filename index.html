@@ -563,28 +563,31 @@ html.stage-open,html.stage-open body{background:var(--stage-floor)}
 #stage.sheet-mode.sheet-dragging{border-radius:18px 18px 0 0;overflow:hidden}
 #stage.sheet-mode.sheet-moving{overscroll-behavior:none}
 
-/* Bottom alignment: use a single explicit shell height and one bottom inset. */
+/* Mobile viewport: keep all three footer rows inside the visible area. */
 @media(max-width:760px) and (orientation:portrait){
- html.ios-tall-home{
-  --safe-bottom:min(34px,env(safe-area-inset-bottom,0px));
-  --shell-bottom:max(12px,var(--safe-bottom));
+ html,html.ios-tall-home{
+  --shell-bottom:max(8px,env(safe-area-inset-bottom,0px));
  }
- html.ios-tall-home .app{
-  top:0;bottom:auto;height:var(--installed-shell-height,100dvh);
-  padding-bottom:0;
+ html .app,html.ios-tall-home .app{
+  position:fixed;top:var(--visible-shell-top,0px);bottom:auto;
+  height:var(--visible-shell-height,100dvh);max-height:none;min-height:0;
+  padding-bottom:0;box-sizing:border-box;
   grid-template-rows:56px minmax(0,1fr) auto;
  }
- html.ios-tall-home .app .player{
-  grid-template-rows:52px 25px 45px;
+ html .app .player,html.ios-tall-home .app .player{
+  grid-template-rows:52px 25px 48px;
   padding:4px 8px var(--shell-bottom);
-  align-self:end;
+  align-self:end;min-height:0;height:auto;overflow:visible;
  }
- html.ios-tall-home #stage:not([hidden]){
-  top:0;bottom:auto;height:var(--installed-shell-height,100dvh);
+ .player .mobile-nav{height:48px;min-height:48px;align-items:center;overflow:visible}
+ .player .mobile-nav button{height:100%;justify-content:center;line-height:1.25;white-space:nowrap}
+ .player .mobile-nav button>span:first-child{display:grid;place-items:center;flex-shrink:0}
+ html #stage:not([hidden]),html.ios-tall-home #stage:not([hidden]){
+  top:var(--visible-shell-top,0px);bottom:auto;height:var(--visible-shell-height,100dvh);
   padding-bottom:calc(var(--shell-bottom) + 6px);
  }
- html.ios-tall-home #stage .scene{
-  --art-size:min(100%,max(156px,calc(var(--installed-shell-height,100dvh) - var(--safe-top) - var(--shell-bottom) - 325px)));
+ html #stage .scene,html.ios-tall-home #stage .scene{
+  --art-size:min(100%,max(156px,calc(var(--visible-shell-height,100dvh) - var(--safe-top) - var(--shell-bottom) - 325px)));
  }
 }
 </style></head><body>
@@ -673,33 +676,29 @@ if(installedWebApp() && /iPhone|iPod/.test(navigator.userAgent) && Math.max(scre
  document.documentElement.classList.add('ios-tall-home');
 }
 
-// iOS standalone can report a viewport shorter than the actual full-screen surface.
-// Only compensate on installed portrait iPhones; never use screen height in Safari tabs.
+// Anchor the mobile shell to the actual visible WebKit viewport, never screen.height.
 (() => {
  const root=document.documentElement;
- if(!root.classList.contains('ios-tall-home'))return;
+ const mobile=matchMedia('(max-width:760px) and (orientation:portrait)');
  let pending=0;
  function update(){
   pending=0;
-  if(!matchMedia('(orientation:portrait)').matches){root.style.removeProperty('--installed-shell-height');return;}
-  const layout=Math.max(window.innerHeight,root.clientHeight);
-  const physical=Math.max(screen.height,screen.width);
-  const width=Math.min(screen.height,screen.width);
+  if(!mobile.matches){root.style.removeProperty('--visible-shell-height');root.style.removeProperty('--visible-shell-top');return;}
   const vv=window.visualViewport;
-  const editing=document.activeElement?.matches('input:not([type=range]):not([type=file]),textarea,[contenteditable=true]');
-  const keyboard=editing && vv && vv.height < physical-150;
-  const delta=physical-layout;
-  const sameWidth=Math.abs(width-window.innerWidth)<8;
-  const height=keyboard?Math.min(layout,vv.height):sameWidth && delta>=0 && delta<=160?physical:layout;
-  root.style.setProperty('--installed-shell-height',Math.round(height)+'px');
+  const heights=[window.innerHeight,root.clientHeight,vv?.height].filter(h=>Number.isFinite(h)&&h>0);
+  if(!heights.length)return;
+  const height=Math.min(...heights);
+  root.style.setProperty('--visible-shell-height',Math.floor(height)+'px');
+  root.style.setProperty('--visible-shell-top',Math.max(0,vv?.offsetTop||0)+'px');
  }
  function schedule(){if(!pending)pending=requestAnimationFrame(update);}
  update();
- for(const name of ['resize','orientationchange','pageshow','focusin','focusout'])window.addEventListener(name,schedule);
+ for(const name of ['resize','orientationchange','pageshow','focusin','focusout','load'])window.addEventListener(name,schedule);
  window.visualViewport?.addEventListener('resize',schedule);
+ window.visualViewport?.addEventListener('scroll',schedule);
+ mobile.addEventListener?.('change',schedule);
  document.addEventListener('visibilitychange',schedule);
 })();
-
 
 document.addEventListener('selectstart', event => {
  const target=event.target.nodeType===3 ? event.target.parentElement : event.target;
