@@ -512,6 +512,56 @@ html.stage-open,html.stage-open body{background:var(--stage-floor)}
  #stage .timeline{margin:8px 0 8px}
  #stage #upNext{margin-top:14px}
 }
+
+/* iPhone installed app: viewport edges and a continuous bottom surface. */
+@media(max-width:760px) and (orientation:portrait){
+ html.ios-tall-home{
+  /* Do not count the system bottom inset twice if WebKit already reserves it. */
+  --safe-bottom:env(safe-area-inset-bottom,0px);
+ }
+ html,body{height:100%;overflow:hidden;background:#121212}
+ .app{
+  position:fixed;inset:0;
+  width:100%;height:auto;max-height:none;min-height:0;
+  padding-bottom:0;
+  grid-template-rows:56px minmax(0,1fr) calc(var(--player) + var(--safe-bottom));
+  background:#121212;
+ }
+ .app .player{
+  padding-bottom:calc(6px + var(--safe-bottom));
+  min-height:0;
+ }
+ .player .mobile-nav{height:45px}
+ html.stage-open,html.stage-open body{background:var(--stage-floor)}
+ #stage:not([hidden]){
+  position:fixed;inset:0;
+  width:auto;min-height:0;height:auto;max-height:none;
+  background:linear-gradient(168deg,hsl(var(--tone,220),36%,30%) 0%,hsl(var(--tone,220),29%,22%) 55%,var(--stage-floor) 86%,var(--stage-floor) 100%);
+  padding-bottom:calc(var(--safe-bottom) + 10px);
+ }
+ /* Keep the artwork and tint in one layer, rather than fixed overlays that
+    can stop at an older WebKit visual-viewport boundary. */
+ #stage:before{
+  position:absolute;inset:0;transform:none;
+  opacity:.60;filter:blur(52px) saturate(.98);
+  -webkit-mask-image:linear-gradient(#000 0%,#000 40%,transparent 86%);
+  mask-image:linear-gradient(#000 0%,#000 40%,transparent 86%);
+ }
+ #stage.is-paused:before{opacity:.52}
+ #stage:after{
+  position:absolute;inset:0;
+  background:linear-gradient(168deg,#11152212 0%,#10152025 50%,var(--stage-floor) 88%,var(--stage-floor) 100%);
+ }
+}
+
+/* Slide-up player and interactive swipe-to-dismiss on touch devices. */
+#stage.sheet-mode:not([hidden]),
+#stage.sheet-mode:not([hidden]) .scene,
+#stage.sheet-mode:not([hidden]) .deck,
+#stage.sheet-mode:not([hidden]) header{animation:none}
+#stage.sheet-mode.sheet-moving{will-change:transform}
+#stage.sheet-mode.sheet-dragging{border-radius:18px 18px 0 0;overflow:hidden}
+#stage.sheet-mode.sheet-moving{overscroll-behavior:none}
 </style></head><body>
 <div class="app">
 <header class="top"><button class="brand" id="brandButton" aria-label="Customize app"><img id="brandLogo" class="logo" alt=""><span id="brandName">Local Music</span></button><div class="top-center"><button class="home" id="home" title="Home" aria-label="Home" data-icon="home"></button><div class="search"><span data-icon="search"></span><input id="search" type="search" placeholder="What do you want to play?" aria-label="Search music"><button id="clearSearch" data-icon="x" aria-label="Clear search"></button></div></div><div class="top-actions"><label class="pill dark folder-top picker-button" id="folderTop" for="folderInput"><span data-icon="folder"></span> Folder<input class="native-picker" id="folderInput" type="file" webkitdirectory directory multiple aria-label="Choose a music folder"></label><label class="pill picker-button" id="addTop" for="fileInput"><span data-icon="plus"></span> Add music<input class="native-picker" id="fileInput" type="file" multiple aria-label="Choose audio files"></label><details id="accountMenu"><summary class="avatar" id="account" aria-label="Open profile" title="Profile">M</summary><div id="profileShade"><section id="profile" role="region" aria-labelledby="listener">
@@ -1127,13 +1177,42 @@ async function requestPlayerScreen(){
  }
 }
 $('retryScreen').onclick=requestPlayerScreen;
-function openStage(){
- if(!current)return;
- returnFocus=document.activeElement;stage.hidden=false;app.inert=true;document.documentElement.classList.add('stage-open');
- requestPlayerScreen();
- syncDetails();updatePlayer();$('closeNow').focus()
+let sheetMotion=null,sheetOffset=0,sheetBusy=false,sheetClosing=false,sheetGesture=null;
+function useTouchSheet(){return compact.matches&&(installedWebApp()||matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0)}
+function setSheetOffset(y){
+ sheetOffset=Math.max(0,y);
+ stage.style.transform=sheetOffset?'translate3d(0,'+sheetOffset+'px,0)':'';
 }
-function closeStage(){
+function stopSheetMotion(){
+ if(sheetMotion){sheetMotion.onfinish=null;sheetMotion.cancel();sheetMotion=null}
+ sheetBusy=false;stage.classList.remove('sheet-moving');
+}
+function animateSheet(from,to,duration,done){
+ stopSheetMotion();setSheetOffset(from);
+ if(reducedMotion.matches||!stage.animate){setSheetOffset(to);done?.();return}
+ sheetBusy=true;stage.classList.add('sheet-moving');
+ const motion=stage.animate([
+  {transform:'translate3d(0,'+from+'px,0)'},
+  {transform:'translate3d(0,'+to+'px,0)'}
+ ],{duration,easing:'cubic-bezier(.22,.78,.22,1)',fill:'forwards'});
+ sheetMotion=motion;
+ motion.onfinish=()=>{
+  if(sheetMotion!==motion)return;
+  setSheetOffset(to);stopSheetMotion();done?.();
+ };
+}
+function openStage(){
+ if(!current||!stage.hidden)return;
+ returnFocus=document.activeElement;
+ sheetClosing=false;sheetGesture=null;stopSheetMotion();setSheetOffset(0);
+ stage.classList.toggle('sheet-mode',useTouchSheet());
+ stage.hidden=false;stage.scrollTop=0;app.inert=true;document.documentElement.classList.add('stage-open');
+ if(!stage.classList.contains('sheet-mode'))requestPlayerScreen();
+ else $('retryScreen').hidden=true;
+ syncDetails();updatePlayer();$('closeNow').focus({preventScroll:true});
+ if(stage.classList.contains('sheet-mode'))animateSheet(stage.clientHeight||window.innerHeight,0,300);
+}
+function finishCloseStage(){
  if(timerBox.open)timerBox.close();
  const shouldExit=ownsScreen&&activeScreen();
  ownsScreen=false;
@@ -1141,9 +1220,63 @@ function closeStage(){
   const exit=document.exitFullscreen||document.webkitExitFullscreen;
   try{exit.call(document)?.catch(()=>{})}catch{}
  }
- stage.hidden=true;document.documentElement.classList.remove('stage-open');scheduleTitles();app.inert=false;
- glide(app,[{opacity:.5},{opacity:1}],220);returnFocus?.focus({preventScroll:true})
+ const wasSheet=stage.classList.contains('sheet-mode');
+ stage.hidden=true;stage.classList.remove('sheet-mode','sheet-dragging','sheet-moving');
+ stopSheetMotion();setSheetOffset(0);sheetGesture=null;sheetClosing=false;
+ document.documentElement.classList.remove('stage-open');scheduleTitles();app.inert=false;
+ if(!wasSheet)glide(app,[{opacity:.5},{opacity:1}],220);
+ returnFocus?.focus({preventScroll:true})
 }
+function closeStage(){
+ if(stage.hidden||sheetClosing)return;
+ if(timerBox.open)timerBox.close();
+ sheetGesture=null;stage.classList.remove('sheet-dragging');
+ if(stage.classList.contains('sheet-mode')){
+  sheetClosing=true;
+  let from=sheetOffset;
+  if(sheetMotion)try{from=new DOMMatrixReadOnly(getComputedStyle(stage).transform).m42}catch{}
+  animateSheet(Math.max(0,from),Math.max(stage.clientHeight,window.innerHeight),260,finishCloseStage);
+ }else finishCloseStage()
+}
+function resetSheetDrag(){
+ sheetGesture=null;stage.classList.remove('sheet-dragging','sheet-moving');
+ if(!stage.hidden&&!sheetClosing&&sheetOffset>0)animateSheet(sheetOffset,0,220);
+}
+// Only handle a one-finger downward pull from non-interactive content at the
+// top of the player. Sliders, buttons, dialogs and scrolling remain native.
+stage.addEventListener('touchstart',e=>{
+ if(!stage.classList.contains('sheet-mode')||sheetBusy||sheetClosing||timerBox.open)return;
+ if(e.touches.length!==1){resetSheetDrag();return}
+ if(stage.scrollTop>1||e.target.closest('button,input,select,textarea,dialog,a,[role="slider"]'))return;
+ const t=e.touches[0];
+ sheetGesture={id:t.identifier,x:t.clientX,y:t.clientY,started:performance.now(),dy:0,drag:false};
+},{passive:true});
+stage.addEventListener('touchmove',e=>{
+ const g=sheetGesture;if(!g||sheetClosing)return;
+ if(e.touches.length!==1){resetSheetDrag();return}
+ const t=Array.from(e.touches).find(v=>v.identifier===g.id);if(!t){resetSheetDrag();return}
+ const dx=t.clientX-g.x,dy=t.clientY-g.y;
+ if(!g.drag){
+  if(Math.max(Math.abs(dx),Math.abs(dy))<5)return;
+  if(dy<0||dy<Math.abs(dx)*1.25||stage.scrollTop>1||!e.cancelable){sheetGesture=null;return}
+  g.drag=true;stage.classList.add('sheet-dragging','sheet-moving');
+ }
+ if(e.cancelable)e.preventDefault();else{resetSheetDrag();return}
+ g.dy=Math.max(0,dy);setSheetOffset(g.dy);
+},{passive:false});
+stage.addEventListener('touchend',e=>{
+ const g=sheetGesture;
+ if(!g||!Array.from(e.changedTouches).some(t=>t.identifier===g.id))return;
+ sheetGesture=null;
+ if(!g.drag)return;
+ if(e.cancelable)e.preventDefault();
+ stage.classList.remove('sheet-dragging','sheet-moving');
+ const elapsed=Math.max(1,performance.now()-g.started);
+ const threshold=Math.min(140,Math.max(90,stage.clientHeight*.18));
+ if(g.dy>=threshold||(g.dy>45&&g.dy/elapsed>.55))closeStage();
+ else animateSheet(sheetOffset,0,220);
+},{passive:false});
+stage.addEventListener('touchcancel',()=>{if(sheetGesture)resetSheetDrag()},{passive:true});
 for(const name of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(name,()=>{
  if(ownsScreen&&!activeScreen())closeStage();
  if(activeScreen())$('retryScreen').hidden=true
